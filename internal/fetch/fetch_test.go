@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/user/modelhub/internal/model"
+	"github.com/jesses-dev/modelhub/internal/model"
 )
 
 // ── FetchJSON ──

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/user/modelhub/internal/fetch"
-	"github.com/user/modelhub/internal/model"
+	"github.com/jesses-dev/modelhub/internal/fetch"
+	"github.com/jesses-dev/modelhub/internal/model"
 )
 
 const (

@@ -13,9 +13,9 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/user/modelhub/internal/cache"
-	"github.com/user/modelhub/internal/merge"
-	"github.com/user/modelhub/internal/model"
+	"github.com/jesses-dev/modelhub/internal/cache"
+	"github.com/jesses-dev/modelhub/internal/merge"
+	"github.com/jesses-dev/modelhub/internal/model"
 )
 
 func main() {

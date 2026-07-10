@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/user/modelhub/internal/model"
+	"github.com/jesses-dev/modelhub/internal/model"
 )
 
 func TestResolveConfig_Defaults(t *testing.T) {
