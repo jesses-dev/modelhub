@@ -22,7 +22,7 @@ import (
 
 // version is set at build time via -ldflags, falls back to the tag below.
 // ponytail: no separate version file, no build script — just update this on tag.
-var version = "v0.2.7" // bump on each release
+var version = "v0.2.8" // bump on each release
 
 func main() {
 	log.SetFlags(0)
@@ -138,6 +138,9 @@ func resolveConfig(cfgPath string) model.Config {
 			}
 			if fileCfg.BifrostURL != "" {
 				cfg.BifrostURL = fileCfg.BifrostURL
+			}
+			if fileCfg.LiteLLMURL != "" {
+				cfg.LiteLLMURL = fileCfg.LiteLLMURL
 			}
 			if fileCfg.ModelsDevURL != "" {
 				cfg.ModelsDevURL = fileCfg.ModelsDevURL

@@ -95,6 +95,80 @@ func TestNormalizeID_VersionSuffixes(t *testing.T) {
 
 // ── Merge extra scenarios ──
 
+func TestMerge_FourSources(t *testing.T) {
+	bifrost := []model.Model{
+		{
+			ID:               "openai/gpt-4o",
+			Name:             "gpt-4o",
+			Provider:         "OpenAI",
+			Mode:             "chat",
+			InputPricePer1M:  2.50,
+			OutputPricePer1M: 10.00,
+			Sources:          []string{"bifrost"},
+		},
+	}
+	litellm := []model.Model{
+		{
+			ID:                    "openai/gpt-4o",
+			Name:                  "gpt-4o",
+			Provider:              "openai",
+			InputPricePer1M:       2.50,
+			OutputPricePer1M:      10.00,
+			SupportsPromptCaching: true,
+			ContextWindow:         128000,
+			Sources:               []string{"litellm"},
+		},
+	}
+	modelsdev := []model.Model{
+		{
+			ID:                      "openai/gpt-4o",
+			Name:                    "GPT-4o",
+			Provider:                "OpenAI",
+			SupportsVision:          true,
+			SupportsFunctionCalling: true,
+			ContextWindow:           128000,
+			Sources:                 []string{"modelsdev"},
+		},
+	}
+	aa := []model.Model{
+		{
+			ID:                    "openai/gpt-4o",
+			Name:                  "GPT-4o",
+			Provider:              "OpenAI",
+			IntelligenceIndex:     85.0,
+			MedianTokensPerSecond: 45.0,
+			Sources:               []string{"aa"},
+		},
+	}
+
+	merged := Merge(bifrost, litellm, modelsdev, aa)
+	if len(merged) != 1 {
+		t.Fatalf("expected 1 model, got %d", len(merged))
+	}
+	m := merged[0]
+
+	// Bifrost price preserved (highest priority)
+	if m.InputPricePer1M != 2.50 {
+		t.Errorf("InputPricePer1M = %f, want 2.50", m.InputPricePer1M)
+	}
+	// Litellm fills prompt caching (priority 1 gap-fill)
+	if !m.SupportsPromptCaching {
+		t.Error("SupportsPromptCaching should be true after merge")
+	}
+	// Modelsdev fills context (lower priority fills gap)
+	if m.ContextWindow != 128000 {
+		t.Errorf("ContextWindow = %d, want 128000", m.ContextWindow)
+	}
+	// AA fills benchmarks (lowest priority fills gap)
+	if m.IntelligenceIndex != 85.0 {
+		t.Errorf("IntelligenceIndex = %f, want 85.0", m.IntelligenceIndex)
+	}
+	// All 4 sources tracked
+	if len(m.Sources) != 4 {
+		t.Errorf("expected 4 sources, got %d: %v", len(m.Sources), m.Sources)
+	}
+}
+
 func TestMerge_ThreeSources(t *testing.T) {
 	bifrost := []model.Model{
 		{
@@ -359,11 +433,24 @@ func TestDoRefresh_Basic(t *testing.T) {
 		Status: 200,
 		Data:   []fetch.AAModel{},
 	}
+	litellmData := map[string]fetch.LiteLLMModel{
+		"openai/gpt-4o": {
+			Provider:  "openai",
+			Mode:      "chat",
+			InputCost: 0.0000025,
+			MaxInput:  128000,
+		},
+	}
 
 	bf := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, bifrostData)
 	}))
 	defer bf.Close()
+
+	ll := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, litellmData)
+	}))
+	defer ll.Close()
 
 	md := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, modelsDevData)
@@ -377,6 +464,7 @@ func TestDoRefresh_Basic(t *testing.T) {
 
 	cfg := model.Config{
 		BifrostURL:   bf.URL,
+		LiteLLMURL:   ll.URL,
 		ModelsDevURL: md.URL,
 		AAURL:        aa.URL,
 		AAAPIKey:     "test-key",
@@ -392,6 +480,9 @@ func TestDoRefresh_Basic(t *testing.T) {
 	}
 	if result.FetchedAt["_merged"] == "" {
 		t.Error("expected _merged timestamp")
+	}
+	if result.FetchedAt["litellm"] == "" {
+		t.Error("expected litellm timestamp")
 	}
 }
 

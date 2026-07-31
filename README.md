@@ -10,7 +10,7 @@
 ![GitHub go.mod Go version](https://img.shields.io/github/go-mod/go-version/agent/modelhub)
 ![GitHub Release Date](https://img.shields.io/github/release-date/agent/modelhub)
 
-AI model pricing, capabilities, and benchmarks — from Bifrost, models.dev, and Artificial Analysis. **Zero dependencies.**
+AI model pricing, capabilities, and benchmarks — from Bifrost, LiteLLM, models.dev, and Artificial Analysis. **Zero dependencies.**
 
 ## Install
 
