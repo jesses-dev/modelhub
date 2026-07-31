@@ -33,6 +33,7 @@ func TestResolveConfig_FromFile(t *testing.T) {
 		RefreshIntervalMin: 30,
 		CachePath:          filepath.Join(dir, "custom-cache.json"),
 		BifrostURL:         "https://custom-bifrost.example.com",
+		LiteLLMURL:         "https://custom-litellm.example.com",
 	}
 	data, _ := json.MarshalIndent(fileCfg, "", "  ")
 	if err := os.WriteFile(cfgPath, data, 0644); err != nil {
@@ -50,6 +51,9 @@ func TestResolveConfig_FromFile(t *testing.T) {
 	}
 	if cfg.BifrostURL != "https://custom-bifrost.example.com" {
 		t.Errorf("BifrostURL = %q", cfg.BifrostURL)
+	}
+	if cfg.LiteLLMURL != "https://custom-litellm.example.com" {
+		t.Errorf("LiteLLMURL = %q", cfg.LiteLLMURL)
 	}
 }
 

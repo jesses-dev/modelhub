@@ -83,6 +83,7 @@ type Config struct {
 	RefreshIntervalMin int    `json:"refresh_interval_minutes"`
 	CachePath          string `json:"cache_path"`
 	BifrostURL         string `json:"bifrost_url"`
+	LiteLLMURL         string `json:"litellm_url"`
 	ModelsDevURL       string `json:"models_dev_url"`
 	AAURL              string `json:"aa_url"`
 }
@@ -93,6 +94,7 @@ func DefaultConfig() Config {
 		RefreshIntervalMin: 60,
 		CachePath:          CachePath(),
 		BifrostURL:         "https://getbifrost.ai/datasheet",
+		LiteLLMURL:         "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json",
 		ModelsDevURL:       "https://models.dev/api.json",
 		AAURL:              "https://artificialanalysis.ai/api/v2/data/llms/models",
 	}

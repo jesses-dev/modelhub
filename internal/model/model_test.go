@@ -19,6 +19,9 @@ func TestDefaultConfig(t *testing.T) {
 	if cfg.BifrostURL == "" {
 		t.Error("BifrostURL should not be empty")
 	}
+	if cfg.LiteLLMURL == "" {
+		t.Error("LiteLLMURL should not be empty")
+	}
 	if cfg.ModelsDevURL == "" {
 		t.Error("ModelsDevURL should not be empty")
 	}

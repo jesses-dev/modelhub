@@ -11,6 +11,7 @@ import (
 
 const (
 	SourceBifrost   = "bifrost"
+	SourceLiteLLM   = "litellm"
 	SourceModelsDev = "modelsdev"
 	SourceAA        = "aa"
 )
@@ -20,8 +21,8 @@ const (
 // Models matched by normalized ID (lowercase, version suffixes stripped).
 func Merge(allModels ...[]model.Model) []model.Model {
 	// Priority order (lower index = higher priority)
-	sourcePriority := []string{SourceBifrost, SourceModelsDev, SourceAA}
-	priMap := map[string]int{SourceBifrost: 0, SourceModelsDev: 1, SourceAA: 2}
+	sourcePriority := []string{SourceBifrost, SourceLiteLLM, SourceModelsDev, SourceAA}
+	priMap := map[string]int{SourceBifrost: 0, SourceLiteLLM: 1, SourceModelsDev: 2, SourceAA: 3}
 
 	// Group by source
 	bySource := make(map[string][]model.Model)
@@ -561,11 +562,15 @@ func DoRefresh(cfg model.Config) *RefreshResult {
 		models []model.Model
 		err    error
 	}
-	ch := make(chan fetchRes, 3)
+	ch := make(chan fetchRes, 4)
 
 	go func() {
 		m, err := fetch.FetchBifrost(cfg.BifrostURL)
 		ch <- fetchRes{SourceBifrost, m, err}
+	}()
+	go func() {
+		m, err := fetch.FetchLiteLLM(cfg.LiteLLMURL)
+		ch <- fetchRes{SourceLiteLLM, m, err}
 	}()
 	go func() {
 		m, err := fetch.FetchModelsDev(cfg.ModelsDevURL)
@@ -577,7 +582,7 @@ func DoRefresh(cfg model.Config) *RefreshResult {
 	}()
 
 	var allModels [][]model.Model
-	for range 3 {
+	for range 4 {
 		r := <-ch
 		if r.err != nil {
 			result.Errors[r.source] = r.err.Error()
