@@ -1,6 +1,8 @@
 package fetch
 
 import (
+	"strings"
+
 	"github.com/jelloeater-agent/modelhub/internal/model"
 )
 
@@ -59,51 +61,68 @@ func FetchModelsDev(url string) ([]model.Model, error) {
 		return nil, err
 	}
 
-	seen := make(map[string]bool)
-	var result []model.Model
+	// A model ID can appear under several providers: the canonical creator and
+	// many gateways (openrouter, vercel, nano-gpt, ...) that re-export it.
+	// Prefer the canonical provider whose key matches the ID's first path
+	// segment so Provider is deterministic and meaningful instead of a
+	// random gateway name (Go map iteration order).
+	type candidate struct {
+		key       string
+		model     ModelsDevModel
+		canonical bool
+	}
+	best := make(map[string]candidate)
 
 	for providerKey, provider := range raw {
-		for modelID, m := range provider.Models {
-			// Normalize ID: if model already starts with provider/, use as-is
+		for modelKey, m := range provider.Models {
 			id := m.ID
 			if !stringsContainsRune(id, '/') {
-				id = providerKey + "/" + modelID
+				id = providerKey + "/" + modelKey
 			}
-			if seen[id] {
-				continue
+			prefix := id
+			if idx := strings.IndexByte(id, '/'); idx >= 0 {
+				prefix = id[:idx]
 			}
-			seen[id] = true
-
-			hasVision := false
-			for _, input := range m.Modalities.Input {
-				if input == "image" || input == "video" || input == "pdf" {
-					hasVision = true
-					break
-				}
+			cur, ok := best[id]
+			if !ok || (prefix == providerKey && !cur.canonical) {
+				best[id] = candidate{key: providerKey, model: m, canonical: prefix == providerKey}
 			}
-
-			entry := model.Model{
-				ID:                       id,
-				Name:                     m.Name,
-				Provider:                 provider.Name,
-				Mode:                     "chat", // models.dev is primarily chat models
-				InputPricePer1M:          m.Cost.Input,
-				OutputPricePer1M:         m.Cost.Output,
-				CacheReadPrice:           m.Cost.CacheRead,
-				ContextWindow:            m.Limit.Context,
-				MaxOutput:                m.Limit.Output,
-				SupportsVision:           hasVision,
-				SupportsFunctionCalling:  m.ToolCall,
-				SupportsReasoning:        m.Reasoning,
-				SupportsStructuredOutput: m.StructuredOutput,
-				OpenWeights:              m.OpenWeights,
-				Family:                   m.Family,
-				ReleaseDate:              m.ReleaseDate,
-				Description:              m.Description,
-				Sources:                  []string{"modelsdev"},
-			}
-			result = append(result, entry)
 		}
+	}
+
+	result := make([]model.Model, 0, len(best))
+	for id, c := range best {
+		provider := raw[c.key]
+		m := c.model
+
+		hasVision := false
+		for _, input := range m.Modalities.Input {
+			if input == "image" || input == "video" || input == "pdf" {
+				hasVision = true
+				break
+			}
+		}
+
+		result = append(result, model.Model{
+			ID:                       id,
+			Name:                     m.Name,
+			Provider:                 provider.Name,
+			Mode:                     "chat", // models.dev is primarily chat models
+			InputPricePer1M:          m.Cost.Input,
+			OutputPricePer1M:         m.Cost.Output,
+			CacheReadPrice:           m.Cost.CacheRead,
+			ContextWindow:            m.Limit.Context,
+			MaxOutput:                m.Limit.Output,
+			SupportsVision:           hasVision,
+			SupportsFunctionCalling:  m.ToolCall,
+			SupportsReasoning:        m.Reasoning,
+			SupportsStructuredOutput: m.StructuredOutput,
+			OpenWeights:              m.OpenWeights,
+			Family:                   m.Family,
+			ReleaseDate:              m.ReleaseDate,
+			Description:              m.Description,
+			Sources:                  []string{"modelsdev"},
+		})
 	}
 	return result, nil
 }

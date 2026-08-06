@@ -276,6 +276,95 @@ func TestStringsContainsRune(t *testing.T) {
 	}
 }
 
+func TestFetchModelsDev_CanonicalProviderPreferred(t *testing.T) {
+	// The same model ID appears under the canonical creator (unprefixed model
+	// ID) and under gateways (prefixed ID). The canonical provider must win.
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data := map[string]ModelsDevProvider{
+			"google": {
+				Name: "Google",
+				Models: map[string]ModelsDevModel{
+					"gemini-3.6-flash": {
+						ID:         "gemini-3.6-flash",
+						Name:       "Gemini 3.6 Flash",
+						Limit:      ModelsDevLimit{Context: 1048576},
+						Modalities: ModelsDevModalities{Input: []string{"text"}},
+					},
+				},
+			},
+			"zenmux": {
+				Name: "ZenMux",
+				Models: map[string]ModelsDevModel{
+					"google/gemini-3.6-flash": {
+						ID:         "google/gemini-3.6-flash",
+						Name:       "Gemini 3.6 Flash",
+						Limit:      ModelsDevLimit{Context: 1048576},
+						Modalities: ModelsDevModalities{Input: []string{"text"}},
+					},
+				},
+			},
+			"openrouter": {
+				Name: "OpenRouter",
+				Models: map[string]ModelsDevModel{
+					"google/gemini-3.6-flash": {
+						ID:         "google/gemini-3.6-flash",
+						Name:       "Gemini 3.6 Flash",
+						Limit:      ModelsDevLimit{Context: 1048576},
+						Modalities: ModelsDevModalities{Input: []string{"text"}},
+					},
+				},
+			},
+		}
+		json.NewEncoder(w).Encode(data)
+	}))
+	defer ts.Close()
+
+	models, err := FetchModelsDev(ts.URL)
+	if err != nil {
+		t.Fatalf("FetchModelsDev: %v", err)
+	}
+	if len(models) != 1 {
+		t.Fatalf("got %d models, want 1 (gateway duplicates dropped)", len(models))
+	}
+	if models[0].ID != "google/gemini-3.6-flash" {
+		t.Errorf("ID = %q", models[0].ID)
+	}
+	if models[0].Provider != "Google" {
+		t.Errorf("Provider = %q, want Google (canonical wins over gateways)", models[0].Provider)
+	}
+}
+
+func TestFetchModelsDev_GatewayOnlyModelKept(t *testing.T) {
+	// A model that only exists under a gateway (no canonical provider) is kept.
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data := map[string]ModelsDevProvider{
+			"aiand": {
+				Name: "ai&",
+				Models: map[string]ModelsDevModel{
+					"moonshotai/kimi-k3": {
+						ID:         "moonshotai/kimi-k3",
+						Name:       "Kimi K3",
+						Modalities: ModelsDevModalities{Input: []string{"text"}},
+					},
+				},
+			},
+		}
+		json.NewEncoder(w).Encode(data)
+	}))
+	defer ts.Close()
+
+	models, err := FetchModelsDev(ts.URL)
+	if err != nil {
+		t.Fatalf("FetchModelsDev: %v", err)
+	}
+	if len(models) != 1 {
+		t.Fatalf("got %d models, want 1", len(models))
+	}
+	if models[0].Provider != "ai&" {
+		t.Errorf("Provider = %q, want ai& (only provider)", models[0].Provider)
+	}
+}
+
 func TestFetchModelsDev_IDNormalization(t *testing.T) {
 	// Model without '/' in its ID should be prefixed with provider key
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
