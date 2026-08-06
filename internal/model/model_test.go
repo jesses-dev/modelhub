@@ -28,6 +28,15 @@ func TestDefaultConfig(t *testing.T) {
 	if cfg.AAURL == "" {
 		t.Error("AAURL should not be empty")
 	}
+	if cfg.BenchLMURL == "" {
+		t.Error("BenchLMURL should not be empty")
+	}
+	if cfg.OpenRouterURL == "" {
+		t.Error("OpenRouterURL should not be empty")
+	}
+	if cfg.LLMStatsIndexURL == "" {
+		t.Error("LLMStatsIndexURL should not be empty")
+	}
 }
 
 func TestComputeStats(t *testing.T) {

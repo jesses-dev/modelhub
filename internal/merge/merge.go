@@ -10,19 +10,29 @@ import (
 )
 
 const (
-	SourceBifrost   = "bifrost"
-	SourceLiteLLM   = "litellm"
-	SourceModelsDev = "modelsdev"
-	SourceAA        = "aa"
+	SourceBifrost    = "bifrost"
+	SourceLiteLLM    = "litellm"
+	SourceModelsDev  = "modelsdev"
+	SourceOpenRouter = "openrouter"
+	SourceAA         = "aa"
+	SourceBenchLM    = "benchlm"
+	SourceLLMStats   = "llmstats"
 )
+
+// numSources must match the number of goroutines spawned by DoRefresh.
+const numSources = 7
 
 // Merge combines models from sources. Higher-priority sources override
 // conflicting fields; lower-priority sources fill in missing fields.
 // Models matched by normalized ID (lowercase, version suffixes stripped).
 func Merge(allModels ...[]model.Model) []model.Model {
-	// Priority order (lower index = higher priority)
-	sourcePriority := []string{SourceBifrost, SourceLiteLLM, SourceModelsDev, SourceAA}
-	priMap := map[string]int{SourceBifrost: 0, SourceLiteLLM: 1, SourceModelsDev: 2, SourceAA: 3}
+	// Priority order (lower index = higher priority). OpenRouter sits above
+	// models.dev because it's a canonical catalog with clean provider/ID slugs,
+	// while models.dev re-exports many models under gateway providers with
+	// inconsistent casing. Leaderboard sources (benchlm, llmstats) are lowest:
+	// they fill rank/scores but never override pricing or capabilities.
+	sourcePriority := []string{SourceBifrost, SourceLiteLLM, SourceOpenRouter, SourceModelsDev, SourceAA, SourceBenchLM, SourceLLMStats}
+	priMap := map[string]int{SourceBifrost: 0, SourceLiteLLM: 1, SourceOpenRouter: 2, SourceModelsDev: 3, SourceAA: 4, SourceBenchLM: 5, SourceLLMStats: 6}
 
 	// Group by source
 	bySource := make(map[string][]model.Model)
@@ -124,6 +134,8 @@ func Merge(allModels ...[]model.Model) []model.Model {
 				if m.AIME25 != 0 {
 					merged.AIME25 = m.AIME25
 				}
+				mergeBenchLM(&merged, m, true)
+				mergeLLMStats(&merged, m, true)
 				if m.Mode != "" && merged.Mode == "" {
 					merged.Mode = m.Mode
 				}
@@ -198,6 +210,8 @@ func Merge(allModels ...[]model.Model) []model.Model {
 				if merged.AIME25 == 0 && m.AIME25 != 0 {
 					merged.AIME25 = m.AIME25
 				}
+				mergeBenchLM(&merged, m, false)
+				mergeLLMStats(&merged, m, false)
 				if merged.Mode == "" && m.Mode != "" {
 					merged.Mode = m.Mode
 				}
@@ -243,6 +257,70 @@ func Merge(allModels ...[]model.Model) []model.Model {
 		return result[i].Name < result[j].Name
 	})
 	return result
+}
+
+// mergeBenchLM merges the BenchLM leaderboard fields.
+// srcWins=true means src overrides non-zero dst fields (src has higher
+// priority); srcWins=false means src only fills zero dst fields.
+func mergeBenchLM(dst *model.Model, src model.Model, srcWins bool) {
+	set := func(d *float64, s float64) {
+		if srcWins {
+			if s != 0 {
+				*d = s
+			}
+		} else if *d == 0 && s != 0 {
+			*d = s
+		}
+	}
+	set(&dst.BenchAlignScore, src.BenchAlignScore)
+	set(&dst.AgenticScore, src.AgenticScore)
+	set(&dst.CodingBenchScore, src.CodingBenchScore)
+	set(&dst.ReasoningScore, src.ReasoningScore)
+	set(&dst.MultimodalScore, src.MultimodalScore)
+	set(&dst.KnowledgeScore, src.KnowledgeScore)
+	set(&dst.MultilingualScore, src.MultilingualScore)
+	set(&dst.InstructionScore, src.InstructionScore)
+	set(&dst.MathBenchScore, src.MathBenchScore)
+	if srcWins {
+		if src.LeaderboardRank != 0 {
+			dst.LeaderboardRank = src.LeaderboardRank
+		}
+	} else if dst.LeaderboardRank == 0 && src.LeaderboardRank != 0 {
+		dst.LeaderboardRank = src.LeaderboardRank
+	}
+}
+
+// mergeLLMStats merges the llm-stats.com leaderboard fields. srcWins has the
+// same semantics as mergeBenchLM: true overrides non-zero dst fields, false
+// only fills zero dst fields.
+func mergeLLMStats(dst *model.Model, src model.Model, srcWins bool) {
+	if srcWins {
+		if src.LLMStatsRank != 0 {
+			dst.LLMStatsRank = src.LLMStatsRank
+		}
+		if src.LLMStatsScore != 0 {
+			dst.LLMStatsScore = src.LLMStatsScore
+		}
+		if src.LLMStatsMu != 0 {
+			dst.LLMStatsMu = src.LLMStatsMu
+		}
+		if src.LLMStatsTrend != 0 {
+			dst.LLMStatsTrend = src.LLMStatsTrend
+		}
+	} else {
+		if dst.LLMStatsRank == 0 && src.LLMStatsRank != 0 {
+			dst.LLMStatsRank = src.LLMStatsRank
+		}
+		if dst.LLMStatsScore == 0 && src.LLMStatsScore != 0 {
+			dst.LLMStatsScore = src.LLMStatsScore
+		}
+		if dst.LLMStatsMu == 0 && src.LLMStatsMu != 0 {
+			dst.LLMStatsMu = src.LLMStatsMu
+		}
+		if dst.LLMStatsTrend == 0 && src.LLMStatsTrend != 0 {
+			dst.LLMStatsTrend = src.LLMStatsTrend
+		}
+	}
 }
 
 func mergeNonZero(dst *model.Model, src model.Model) {
@@ -306,6 +384,8 @@ func mergeNonZero(dst *model.Model, src model.Model) {
 	if src.AIME25 != 0 {
 		dst.AIME25 = src.AIME25
 	}
+	mergeBenchLM(dst, src, true)
+	mergeLLMStats(dst, src, true)
 	if src.Mode != "" {
 		dst.Mode = src.Mode
 	}
@@ -538,6 +618,17 @@ func compareField(a, b model.Model, field string) float64 {
 		return a.CodingIndex - b.CodingIndex
 	case "sources":
 		return float64(len(a.Sources) - len(b.Sources))
+	case "rank":
+		// BenchLM rank first, llm-stats rank as fallback.
+		ra := a.LeaderboardRank
+		if ra == 0 {
+			ra = a.LLMStatsRank
+		}
+		rb := b.LeaderboardRank
+		if rb == 0 {
+			rb = b.LLMStatsRank
+		}
+		return float64(ra - rb)
 	}
 	return 0
 }
@@ -562,7 +653,7 @@ func DoRefresh(cfg model.Config) *RefreshResult {
 		models []model.Model
 		err    error
 	}
-	ch := make(chan fetchRes, 4)
+	ch := make(chan fetchRes, numSources)
 
 	go func() {
 		m, err := fetch.FetchBifrost(cfg.BifrostURL)
@@ -577,12 +668,24 @@ func DoRefresh(cfg model.Config) *RefreshResult {
 		ch <- fetchRes{SourceModelsDev, m, err}
 	}()
 	go func() {
+		m, err := fetch.FetchOpenRouter(cfg.OpenRouterURL)
+		ch <- fetchRes{SourceOpenRouter, m, err}
+	}()
+	go func() {
 		m, err := fetch.FetchAA(cfg.AAURL, cfg.AAAPIKey)
 		ch <- fetchRes{SourceAA, m, err}
 	}()
+	go func() {
+		m, err := fetch.FetchBenchLM(cfg.BenchLMURL)
+		ch <- fetchRes{SourceBenchLM, m, err}
+	}()
+	go func() {
+		m, err := fetch.FetchLLMStats(cfg.LLMStatsIndexURL)
+		ch <- fetchRes{SourceLLMStats, m, err}
+	}()
 
 	var allModels [][]model.Model
-	for range 4 {
+	for range numSources {
 		r := <-ch
 		if r.err != nil {
 			result.Errors[r.source] = r.err.Error()

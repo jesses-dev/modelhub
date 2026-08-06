@@ -61,6 +61,24 @@ type Model struct {
 	LiveCodeBench float64 `json:"live_code_bench"`
 	AIME25        float64 `json:"aime_25"`
 
+	// Benchmarks (BenchLM leaderboard)
+	LeaderboardRank   int     `json:"leaderboard_rank"`
+	BenchAlignScore   float64 `json:"bench_align_score"`
+	AgenticScore      float64 `json:"agentic_score"`
+	CodingBenchScore  float64 `json:"coding_bench_score"`
+	ReasoningScore    float64 `json:"reasoning_score"`
+	MultimodalScore   float64 `json:"multimodal_grounded_score"`
+	KnowledgeScore    float64 `json:"knowledge_score"`
+	MultilingualScore float64 `json:"multilingual_score"`
+	InstructionScore  float64 `json:"instruction_following_score"`
+	MathBenchScore    float64 `json:"math_bench_score"`
+
+	// Leaderboard (llm-stats.com general index, TrueSkill)
+	LLMStatsRank  int     `json:"llmstats_rank"`  // position on the general leaderboard
+	LLMStatsScore float64 `json:"llmstats_score"` // conservative TrueSkill (mu - 3*sigma)
+	LLMStatsMu    float64 `json:"llmstats_mu"`    // TrueSkill mean rating
+	LLMStatsTrend int     `json:"llmstats_trend"` // 14-day rank change (+ = dropped, - = climbed)
+
 	// Metadata
 	Family      string `json:"family"`
 	ReleaseDate string `json:"release_date"`
@@ -86,6 +104,9 @@ type Config struct {
 	LiteLLMURL         string `json:"litellm_url"`
 	ModelsDevURL       string `json:"models_dev_url"`
 	AAURL              string `json:"aa_url"`
+	BenchLMURL         string `json:"benchlm_url"`
+	OpenRouterURL      string `json:"openrouter_url"`
+	LLMStatsIndexURL   string `json:"llmstats_index_url"`
 }
 
 // DefaultConfig returns sensible defaults.
@@ -97,6 +118,9 @@ func DefaultConfig() Config {
 		LiteLLMURL:         "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json",
 		ModelsDevURL:       "https://models.dev/api.json",
 		AAURL:              "https://artificialanalysis.ai/api/v2/data/llms/models",
+		BenchLMURL:         "https://benchlm.ai/api/data/leaderboard?mode=bench-align-v5",
+		OpenRouterURL:      "https://openrouter.ai/api/v1/models",
+		LLMStatsIndexURL:   "https://api.llm-stats.com/leaderboard/indexes/compact",
 	}
 }
 
