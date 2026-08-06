@@ -22,7 +22,7 @@ import (
 
 // version is set at build time via -ldflags, falls back to the tag below.
 // ponytail: no separate version file, no build script — just update this on tag.
-var version = "v0.2.8" // bump on each release
+var version = "v0.2.10" // bump on each release
 
 func main() {
 	log.SetFlags(0)
@@ -70,7 +70,7 @@ func usage() {
 Usage:
   modelhub refresh           Fetch latest data from all sources
   modelhub list [--table]    List models (JSON default, --table for human)
-  modelhub list --table --sort cost|provider
+  modelhub list --table --sort cost|provider|rank
   modelhub show <id>         Show a single model (JSON)
   modelhub search            Interactive fuzzy search (fzf) with clipboard copy
   modelhub stats             Aggregate statistics (JSON)
@@ -88,6 +88,7 @@ Examples:
   modelhub completion fish | source    # fish
   modelhub search                      # interactive fzf + copy
   modelhub list --table --sort provider
+  modelhub list --table --sort rank   # BenchLM (fallback llm-stats) leaderboard order
   modelhub list | jq '.[] | select(.provider=="openai") | .name'
   modelhub list --table | grep gpt-4
   modelhub show openai/gpt-4o | jq .context_window
@@ -147,6 +148,15 @@ func resolveConfig(cfgPath string) model.Config {
 			}
 			if fileCfg.AAURL != "" {
 				cfg.AAURL = fileCfg.AAURL
+			}
+			if fileCfg.BenchLMURL != "" {
+				cfg.BenchLMURL = fileCfg.BenchLMURL
+			}
+			if fileCfg.OpenRouterURL != "" {
+				cfg.OpenRouterURL = fileCfg.OpenRouterURL
+			}
+			if fileCfg.LLMStatsIndexURL != "" {
+				cfg.LLMStatsIndexURL = fileCfg.LLMStatsIndexURL
 			}
 		}
 	}
@@ -227,6 +237,28 @@ func cmdList(cfg model.Config, store *cache.Store) {
 				return sorted[i].Provider < sorted[j].Provider
 			}
 			return sorted[i].Name < sorted[j].Name
+		})
+	case "rank":
+		// Leaderboard rank 1 first; unranked models sink to the end.
+		// BenchLM rank wins when present; llm-stats rank is the fallback.
+		sort.Slice(sorted, func(i, j int) bool {
+			rankOf := func(m model.Model) int {
+				if m.LeaderboardRank != 0 {
+					return m.LeaderboardRank
+				}
+				return m.LLMStatsRank
+			}
+			ri, rj := rankOf(sorted[i]), rankOf(sorted[j])
+			if ri == 0 {
+				return false
+			}
+			if rj == 0 {
+				return true
+			}
+			if ri != rj {
+				return ri < rj
+			}
+			return sorted[i].Provider < sorted[j].Provider
 		})
 	default: // "cost"
 		sort.Slice(sorted, func(i, j int) bool {
@@ -511,7 +543,7 @@ _modelhub() {
   )
 
   local -a list_opts
-  list_opts=('--table[Tabular output]' '--sort[Sort by cost or provider]:sort:(cost provider)')
+  list_opts=('--table[Tabular output]' '--sort[Sort by cost, provider, or rank]:sort:(cost provider rank)')
 
   local -a global_opts
   global_opts=('--config[Path to config file]')
@@ -568,6 +600,6 @@ complete -c modelhub -f -n '__fish_modelhub_needs_command' -a completion -d 'Gen
 complete -c modelhub -f -n '__fish_modelhub_needs_command' -l config -d 'Path to config file'
 
 complete -c modelhub -f -n '__fish_modelhub_using_command list' -l table -d 'Tabular output'
-complete -c modelhub -f -n '__fish_modelhub_using_command list' -l sort -x -a 'cost provider' -d 'Sort order'
+complete -c modelhub -f -n '__fish_modelhub_using_command list' -l sort -x -a 'cost provider rank' -d 'Sort order'
 complete -c modelhub -f -n '__fish_modelhub_using_command completion' -a 'bash zsh fish'
 `

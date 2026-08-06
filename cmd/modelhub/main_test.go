@@ -34,6 +34,9 @@ func TestResolveConfig_FromFile(t *testing.T) {
 		CachePath:          filepath.Join(dir, "custom-cache.json"),
 		BifrostURL:         "https://custom-bifrost.example.com",
 		LiteLLMURL:         "https://custom-litellm.example.com",
+		OpenRouterURL:      "https://custom-openrouter.example.com",
+		BenchLMURL:         "https://custom-benchlm.example.com",
+		LLMStatsIndexURL:   "https://custom-llmstats.example.com",
 	}
 	data, _ := json.MarshalIndent(fileCfg, "", "  ")
 	if err := os.WriteFile(cfgPath, data, 0644); err != nil {
@@ -54,6 +57,15 @@ func TestResolveConfig_FromFile(t *testing.T) {
 	}
 	if cfg.LiteLLMURL != "https://custom-litellm.example.com" {
 		t.Errorf("LiteLLMURL = %q", cfg.LiteLLMURL)
+	}
+	if cfg.OpenRouterURL != "https://custom-openrouter.example.com" {
+		t.Errorf("OpenRouterURL = %q", cfg.OpenRouterURL)
+	}
+	if cfg.BenchLMURL != "https://custom-benchlm.example.com" {
+		t.Errorf("BenchLMURL = %q", cfg.BenchLMURL)
+	}
+	if cfg.LLMStatsIndexURL != "https://custom-llmstats.example.com" {
+		t.Errorf("LLMStatsIndexURL = %q", cfg.LLMStatsIndexURL)
 	}
 }
 
