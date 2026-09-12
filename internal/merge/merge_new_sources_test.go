@@ -429,3 +429,123 @@ func TestDoRefresh_AllSevenSources(t *testing.T) {
 		t.Errorf("expected no errors, got %v", result.Errors)
 	}
 }
+
+// ── DoRefresh with all eight sources ──
+
+func TestDoRefresh_AllEightSources(t *testing.T) {
+	bf := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, map[string]fetch.RawBifrostEntry{})
+	}))
+	defer bf.Close()
+	ll := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, map[string]fetch.LiteLLMModel{})
+	}))
+	defer ll.Close()
+	md := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, map[string]fetch.ModelsDevProvider{})
+	}))
+	defer md.Close()
+	or := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, fetch.OpenRouterResponse{Data: []fetch.OpenRouterModel{
+			{
+				ID:                  "openai/gpt-5.6-sol",
+				Name:                "OpenAI: GPT-5.6 Sol",
+				Architecture:        fetch.OpenRouterArchitecture{InputModalities: []string{"text"}, OutputModalities: []string{"text"}},
+				Pricing:             fetch.OpenRouterPricing{Prompt: "0.000005", Completion: "0.00003"},
+				SupportedParameters: []string{"tools"},
+			},
+		}})
+	}))
+	defer or.Close()
+	aa := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, fetch.AAResponse{Status: 200, Data: []fetch.AAModel{}})
+	}))
+	defer aa.Close()
+	bl := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, fetch.BenchLMResponse{Models: []fetch.BenchLMModel{
+			{Rank: 4, Model: "GPT-5.6 Sol", Creator: "OpenAI", OverallScore: 81.48, InputPrice: 5, OutputPrice: 30},
+		}})
+	}))
+	defer bl.Close()
+	ls := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, map[string]fetch.LLMStatsCategory{
+			"general": {CategoryID: "general", Models: []fetch.LLMStatsModel{
+				{
+					ModelID:        "gpt-5.6-sol",
+					ModelName:      "GPT-5.6 Sol",
+					OrganizationID: "openai",
+					Conservative:   57.22,
+					Mu:             60.2,
+					Rank:           1,
+				},
+			}},
+		})
+	}))
+	defer ls.Close()
+	// llmprice: same model, priced lower with a free tier — bottom priority.
+	lp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, fetch.LLMPriceRoot{Models: []fetch.LLMPriceModel{
+			{
+				Slug:        "gpt-5.6-sol",
+				Name:        "OpenAI: GPT-5.6 Sol",
+				Modalities:  []string{"text", "image"},
+				ProviderIds: []string{"openai"},
+				Offers: []fetch.LLMPriceOffer{
+					{ProviderId: "openai", ModelId: "gpt-5.6-sol", Input: 2.5, Output: 10, CacheRead: 1.5, Free: true, PlanBased: true},
+				},
+			},
+		}})
+	}))
+	defer lp.Close()
+
+	cfg := model.Config{
+		BifrostURL:       bf.URL,
+		LiteLLMURL:       ll.URL,
+		ModelsDevURL:     md.URL,
+		OpenRouterURL:    or.URL,
+		AAURL:            aa.URL,
+		AAAPIKey:         "test-key",
+		BenchLMURL:       bl.URL,
+		LLMStatsIndexURL: ls.URL,
+		LLMPriceURL:      lp.URL,
+	}
+
+	result := DoRefresh(cfg)
+
+	if len(result.Models) != 1 {
+		t.Fatalf("expected 1 merged model, got %d", len(result.Models))
+	}
+	m := result.Models[0]
+	if m.ID != "openai/gpt-5.6-sol" {
+		t.Errorf("ID = %q", m.ID)
+	}
+	// llmprice fills the new flags (true-only semantics at bottom priority)...
+	if !m.SupportsFreeTier {
+		t.Error("SupportsFreeTier should be true from llmprice")
+	}
+	if !m.PlanBased {
+		t.Error("PlanBased should be true from llmprice")
+	}
+	// ...but never overrides higher-priority pricing or capabilities.
+	if m.InputPricePer1M != 5 {
+		t.Errorf("InputPricePer1M = %f, want 5 (openrouter wins over llmprice)", m.InputPricePer1M)
+	}
+	if m.OutputPricePer1M != 30 {
+		t.Errorf("OutputPricePer1M = %f, want 30 (openrouter wins)", m.OutputPricePer1M)
+	}
+	if !m.SupportsFunctionCalling {
+		t.Error("SupportsFunctionCalling should be true from openrouter")
+	}
+	// Leaderboard fields still merge from the bottom sources.
+	if m.LeaderboardRank != 4 || m.LLMStatsRank != 1 {
+		t.Errorf("ranks = benchlm %d llmstats %d, want 4/1", m.LeaderboardRank, m.LLMStatsRank)
+	}
+	for _, src := range []string{"openrouter", "benchlm", "llmstats", "llmprice"} {
+		if result.FetchedAt[src] == "" {
+			t.Errorf("expected fetched_at for %q", src)
+		}
+	}
+	if len(result.Errors) != 0 {
+		t.Errorf("expected no errors, got %v", result.Errors)
+	}
+}
