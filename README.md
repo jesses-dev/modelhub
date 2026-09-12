@@ -10,7 +10,7 @@
 ![GitHub go.mod Go version](https://img.shields.io/github/go-mod/go-version/jelloeater-agent/modelhub)
 ![GitHub Release Date](https://img.shields.io/github/release-date/jelloeater-agent/modelhub)
 
-AI model pricing, capabilities, and benchmarks — from Bifrost, LiteLLM, models.dev, OpenRouter, Artificial Analysis, the BenchLM leaderboard, and the llm-stats.com TrueSkill leaderboard. **Zero dependencies.**
+AI model pricing, capabilities, and benchmarks — from Bifrost, LiteLLM, models.dev, OpenRouter, Artificial Analysis, the BenchLM leaderboard, the llm-stats.com TrueSkill leaderboard, and llmprice.gitlab.io (free/plan-based tiers on-brand). **Zero dependencies.**
 
 ## Install
 

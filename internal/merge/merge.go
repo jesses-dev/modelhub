@@ -17,10 +17,11 @@ const (
 	SourceAA         = "aa"
 	SourceBenchLM    = "benchlm"
 	SourceLLMStats   = "llmstats"
+	SourceLLMPrice   = "llmprice"
 )
 
 // numSources must match the number of goroutines spawned by DoRefresh.
-const numSources = 7
+const numSources = 8
 
 // Merge combines models from sources. Higher-priority sources override
 // conflicting fields; lower-priority sources fill in missing fields.
@@ -31,8 +32,10 @@ func Merge(allModels ...[]model.Model) []model.Model {
 	// while models.dev re-exports many models under gateway providers with
 	// inconsistent casing. Leaderboard sources (benchlm, llmstats) are lowest:
 	// they fill rank/scores but never override pricing or capabilities.
-	sourcePriority := []string{SourceBifrost, SourceLiteLLM, SourceOpenRouter, SourceModelsDev, SourceAA, SourceBenchLM, SourceLLMStats}
-	priMap := map[string]int{SourceBifrost: 0, SourceLiteLLM: 1, SourceOpenRouter: 2, SourceModelsDev: 3, SourceAA: 4, SourceBenchLM: 5, SourceLLMStats: 6}
+	// llmprice.gitlab.io sits at the very bottom: it's a models.dev derivative
+	// catalog, so it only fills pricing gaps (free/plan tiers on-brand).
+	sourcePriority := []string{SourceBifrost, SourceLiteLLM, SourceOpenRouter, SourceModelsDev, SourceAA, SourceBenchLM, SourceLLMStats, SourceLLMPrice}
+	priMap := map[string]int{SourceBifrost: 0, SourceLiteLLM: 1, SourceOpenRouter: 2, SourceModelsDev: 3, SourceAA: 4, SourceBenchLM: 5, SourceLLMStats: 6, SourceLLMPrice: 7}
 
 	// Group by source
 	bySource := make(map[string][]model.Model)
@@ -106,6 +109,12 @@ func Merge(allModels ...[]model.Model) []model.Model {
 				}
 				if m.OpenWeights {
 					merged.OpenWeights = true
+				}
+				if m.SupportsFreeTier {
+					merged.SupportsFreeTier = true
+				}
+				if m.PlanBased {
+					merged.PlanBased = true
 				}
 				if m.IntelligenceIndex != 0 {
 					merged.IntelligenceIndex = m.IntelligenceIndex
@@ -182,6 +191,12 @@ func Merge(allModels ...[]model.Model) []model.Model {
 				}
 				if !merged.OpenWeights && m.OpenWeights {
 					merged.OpenWeights = true
+				}
+				if !merged.SupportsFreeTier && m.SupportsFreeTier {
+					merged.SupportsFreeTier = true
+				}
+				if !merged.PlanBased && m.PlanBased {
+					merged.PlanBased = true
 				}
 				if merged.IntelligenceIndex == 0 && m.IntelligenceIndex != 0 {
 					merged.IntelligenceIndex = m.IntelligenceIndex
@@ -356,6 +371,12 @@ func mergeNonZero(dst *model.Model, src model.Model) {
 	}
 	if src.OpenWeights {
 		dst.OpenWeights = true
+	}
+	if src.SupportsFreeTier {
+		dst.SupportsFreeTier = true
+	}
+	if src.PlanBased {
+		dst.PlanBased = true
 	}
 	if src.IntelligenceIndex != 0 {
 		dst.IntelligenceIndex = src.IntelligenceIndex
@@ -682,6 +703,10 @@ func DoRefresh(cfg model.Config) *RefreshResult {
 	go func() {
 		m, err := fetch.FetchLLMStats(cfg.LLMStatsIndexURL)
 		ch <- fetchRes{SourceLLMStats, m, err}
+	}()
+	go func() {
+		m, err := fetch.FetchLLMPrice(cfg.LLMPriceURL)
+		ch <- fetchRes{SourceLLMPrice, m, err}
 	}()
 
 	var allModels [][]model.Model

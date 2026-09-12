@@ -47,6 +47,8 @@ type Model struct {
 	SupportsReasoning        bool `json:"supports_reasoning"`
 	SupportsStructuredOutput bool `json:"supports_structured_output"`
 	OpenWeights              bool `json:"open_weights"`
+	SupportsFreeTier         bool `json:"supports_free_tier"` // provider offers a free tier for this model
+	PlanBased                bool `json:"plan_based"`         // only available via a paid plan, no pay-as-you-go
 
 	// Performance (Artificial Analysis)
 	IntelligenceIndex     float64 `json:"intelligence_index"`
@@ -107,6 +109,7 @@ type Config struct {
 	BenchLMURL         string `json:"benchlm_url"`
 	OpenRouterURL      string `json:"openrouter_url"`
 	LLMStatsIndexURL   string `json:"llmstats_index_url"`
+	LLMPriceURL        string `json:"llmprice_url"`
 }
 
 // DefaultConfig returns sensible defaults.
@@ -121,6 +124,7 @@ func DefaultConfig() Config {
 		BenchLMURL:         "https://benchlm.ai/api/data/leaderboard?mode=bench-align-v5",
 		OpenRouterURL:      "https://openrouter.ai/api/v1/models",
 		LLMStatsIndexURL:   "https://api.llm-stats.com/leaderboard/indexes/compact",
+		LLMPriceURL:        "https://llmprice.gitlab.io/data/catalog.json",
 	}
 }
 

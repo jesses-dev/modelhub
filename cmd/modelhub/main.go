@@ -22,7 +22,7 @@ import (
 
 // version is set at build time via -ldflags, falls back to the tag below.
 // ponytail: no separate version file, no build script — just update this on tag.
-var version = "v0.2.10" // bump on each release
+var version = "v0.2.11" // bump on each release
 
 func main() {
 	log.SetFlags(0)
@@ -157,6 +157,9 @@ func resolveConfig(cfgPath string) model.Config {
 			}
 			if fileCfg.LLMStatsIndexURL != "" {
 				cfg.LLMStatsIndexURL = fileCfg.LLMStatsIndexURL
+			}
+			if fileCfg.LLMPriceURL != "" {
+				cfg.LLMPriceURL = fileCfg.LLMPriceURL
 			}
 		}
 	}
