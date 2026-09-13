@@ -580,6 +580,28 @@ func TestDoRefresh_PartialFailure(t *testing.T) {
 	}
 }
 
+// ── Clean ──
+
+func TestClean(t *testing.T) {
+	tests := []struct {
+		m    model.Model
+		want model.Model
+	}{
+		{model.Model{InputPricePer1M: -1_000_000, OutputPricePer1M: -1_000_000, CacheReadPrice: -0.5}, model.Model{}},
+		{model.Model{}, model.Model{}}, // zeros stay zero
+		{model.Model{InputPricePer1M: 1.25, OutputPricePer1M: 4.25, CacheReadPrice: 0.15}, model.Model{InputPricePer1M: 1.25, OutputPricePer1M: 4.25, CacheReadPrice: 0.15}}, // positives unchanged
+		{model.Model{InputPricePer1M: -1, OutputPricePer1M: 2}, model.Model{OutputPricePer1M: 2}},                                                                            // mixed clamps only the negative
+	}
+	for _, tt := range tests {
+		got := Clean([]model.Model{tt.m})[0]
+		if got.InputPricePer1M != tt.want.InputPricePer1M ||
+			got.OutputPricePer1M != tt.want.OutputPricePer1M ||
+			got.CacheReadPrice != tt.want.CacheReadPrice {
+			t.Errorf("Clean(%+v) = %+v, want %+v", tt.m, got, tt.want)
+		}
+	}
+}
+
 // Helper to write JSON in fetch package tests
 func writeJSON(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
