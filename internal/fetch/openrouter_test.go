@@ -179,6 +179,7 @@ func TestParseTokenPrice(t *testing.T) {
 		{"0.000000083", 0.083},
 		{"", 0},
 		{"not-a-number", 0},
+		{"-1", 0},
 	}
 	for _, tt := range tests {
 		if got := parseTokenPrice(tt.in); got != tt.want {

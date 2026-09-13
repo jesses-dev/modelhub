@@ -145,13 +145,17 @@ func FetchOpenRouter(url string) ([]model.Model, error) {
 }
 
 // parseTokenPrice converts an OpenRouter per-token price string (e.g.
-// "0.000000083") into $ per 1M tokens. Unparseable or empty values are 0.
+// "0.000000083") into $ per 1M tokens. Unparseable, empty, or negative
+// (not-available sentinel "-1") values are 0.
 func parseTokenPrice(s string) float64 {
 	if s == "" {
 		return 0
 	}
 	v, err := strconv.ParseFloat(s, 64)
 	if err != nil {
+		return 0
+	}
+	if v < 0 {
 		return 0
 	}
 	return v * 1_000_000

@@ -274,6 +274,26 @@ func Merge(allModels ...[]model.Model) []model.Model {
 	return result
 }
 
+// Clean clamps invalid negative prices to zero. OpenRouter and Bifrost ship a
+// "-1" sentinel (price not available) that parses to -1,000,000; negatives
+// corrupt --sort cost and override real prices in merge.
+// ponytail: Bifrost's upstream float-multiply path (bifrost.go) is left
+// unpatched — Clean subsumes it. Upgrade path: fix the source feeds.
+func Clean(models []model.Model) []model.Model {
+	for i := range models {
+		if models[i].InputPricePer1M < 0 {
+			models[i].InputPricePer1M = 0
+		}
+		if models[i].OutputPricePer1M < 0 {
+			models[i].OutputPricePer1M = 0
+		}
+		if models[i].CacheReadPrice < 0 {
+			models[i].CacheReadPrice = 0
+		}
+	}
+	return models
+}
+
 // mergeBenchLM merges the BenchLM leaderboard fields.
 // srcWins=true means src overrides non-zero dst fields (src has higher
 // priority); srcWins=false means src only fills zero dst fields.
@@ -724,6 +744,7 @@ func DoRefresh(cfg model.Config) *RefreshResult {
 	close(ch)
 
 	result.Models = Merge(allModels...)
+	result.Models = Clean(result.Models)
 	result.FetchedAt["_merged"] = now
 	return result
 }
