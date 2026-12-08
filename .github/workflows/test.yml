@@ -82,7 +82,7 @@ jobs:
               goarch: arm
           nfpms:
           -
-            maintainer: jesses-dev <jesse@jesses.dev>
+            maintainer: Jesse <jesse@jesses.dev>
             bindir: /usr/local/bin
             description: TUI for browsing LLM pricing, capabilities, and benchmarks
             homepage: https://github.com/jesses-dev/modelhub

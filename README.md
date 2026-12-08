@@ -1,14 +1,14 @@
 # ModelHub
 
 [![Test](https://github.com/jesses-dev/modelhub/actions/workflows/test.yml/badge.svg)](https://github.com/jesses-dev/modelhub/actions/workflows/test.yml)
-![coverage](https://raw.githubusercontent.com/agent/modelhub/refs/heads/badges/.badges/main/coverage.svg)
+![coverage](https://raw.githubusercontent.com/jesses-dev/modelhub/refs/heads/badges/.badges/main/coverage.svg)
 [![Go Report Card](https://goreportcard.com/badge/github.com/jesses-dev/modelhub)](https://goreportcard.com/report/github.com/jesses-dev/modelhub)
-![Libraries.io dependency status for GitHub repo](https://img.shields.io/librariesio/github/agent/modelhub)
+![Libraries.io dependency status for GitHub repo](https://img.shields.io/librariesio/github/jesses-dev/modelhub)
 
-![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/agent/modelhub/total)
-![GitHub Release](https://img.shields.io/github/v/release/agent/modelhub)
-![GitHub go.mod Go version](https://img.shields.io/github/go-mod/go-version/agent/modelhub)
-![GitHub Release Date](https://img.shields.io/github/release-date/agent/modelhub)
+![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/jesses-dev/modelhub/total)
+![GitHub Release](https://img.shields.io/github/v/release/jesses-dev/modelhub)
+![GitHub go.mod Go version](https://img.shields.io/github/go-mod/go-version/jesses-dev/modelhub)
+![GitHub Release Date](https://img.shields.io/github/release-date/jesses-dev/modelhub)
 
 AI model pricing, capabilities, and benchmarks — from Bifrost, LiteLLM, models.dev, OpenRouter, Artificial Analysis, the BenchLM leaderboard, the llm-stats.com TrueSkill leaderboard, and llmprice.gitlab.io (free/plan-based tiers on-brand). **Zero dependencies.**
 
